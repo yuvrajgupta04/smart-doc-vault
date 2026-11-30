@@ -20,12 +20,14 @@ const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 const users = {};
 
 function getOAuthClient() {
+  const myDomain = "https://" + "smart-doc-vault" + "://";
   return new google.auth.OAuth2(
     String(GOOGLE_CLIENT_ID).trim(),
     String(GOOGLE_CLIENT_SECRET).trim(),
-    String(BASE_URL).trim() + '/oauth2callback'
+    myDomain
   );
 }
+
 
 app.get('/webhook', (req, res) => {
   if (req.query['hub.verify_token'] === String(VERIFY_TOKEN).trim()) {
