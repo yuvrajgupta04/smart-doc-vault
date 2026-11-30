@@ -21,14 +21,14 @@ const users = {};
 
 function getOAuthClient() {
   return new google.auth.OAuth2(
-    GOOGLE_CLIENT_ID,
-    GOOGLE_CLIENT_SECRET,
-    BASE_URL + '/oauth2callback'
+    String(GOOGLE_CLIENT_ID).trim(),
+    String(GOOGLE_CLIENT_SECRET).trim(),
+    String(BASE_URL).trim() + '/oauth2callback'
   );
 }
 
 app.get('/webhook', (req, res) => {
-  if (req.query['hub.verify_token'] === VERIFY_TOKEN) {
+  if (req.query['hub.verify_token'] === String(VERIFY_TOKEN).trim()) {
     return res.send(req.query['hub.challenge']);
   }
   res.sendStatus(403);
@@ -47,6 +47,7 @@ app.get('/oauth2callback', async (req, res) => {
     );
     res.send("<h2>✅ Google Drive Connected! Aap ab WhatsApp par wapas ja sakte hain.</h2>");
   } catch (err) {
+    console.error("OAuth Error:", err.message);
     res.send("❌ Connection failed. Please try again from WhatsApp.");
   }
 });
@@ -103,13 +104,16 @@ app.post('/webhook', async (req, res) => {
 async function handleFileUpload(phone, mediaId, caption) {
   try {
     await sendWhatsAppText(phone, "⏳ Aapke document ko aapki Google Drive mein save kiya ja raha hai...");
-    const mediaInfo = await axios.get("https://facebook.com" + mediaId, {
-      headers: { Authorization: "Bearer " + WHATSAPP_TOKEN }
+    const cleanToken = String(WHATSAPP_TOKEN).trim();
+    const mediaUrl = ["https://facebook.com", "v21.0", mediaId].join("/");
+
+    const mediaInfo = await axios.get(mediaUrl, {
+      headers: { Authorization: "Bearer " + cleanToken }
     });
 
     const fileStream = await axios.get(mediaInfo.data.url, {
       responseType: 'stream',
-      headers: { Authorization: "Bearer " + WHATSAPP_TOKEN }
+      headers: { Authorization: "Bearer " + cleanToken }
     });
 
     const oauth2Client = getOAuthClient();
@@ -127,6 +131,7 @@ async function handleFileUpload(phone, mediaId, caption) {
       "✅ *Saved to your Google Drive!*\n\n🔒 Security ke liye aap is chat se ye file 'Delete for Everyone' kar sakte hain—aapki Google Drive mein ye hamesha surakshit rahegi."
     );
   } catch (e) {
+    console.error("Upload Error:", e.response?.data || e.message);
     await sendWhatsAppText(phone, "❌ File save karne mein dikkat aayi. Kripya dobara koshish karein.");
   }
 }
@@ -150,6 +155,7 @@ async function handleUserQuery(phone, query) {
     const result = await model.generateContent(prompt);
     await sendWhatsAppText(phone, result.response.text());
   } catch (e) {
+    console.error("Query Error:", e.response?.data || e.message);
     await sendWhatsAppText(phone, "⚠️ Kripya pehle apni Google Drive connect karein.");
   }
 }
@@ -168,7 +174,6 @@ async function sendWhatsAppText(to, text) {
     console.error("Meta API Exact Error:", err.response?.data || err.message);
   }
 }
-
 
 app.get('/', (req, res) => res.send('Smart Doc Vault AI Bot is Running!'));
 app.listen(process.env.PORT || 3000, () => console.log('Server started'));
