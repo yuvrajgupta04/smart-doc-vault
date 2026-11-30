@@ -23,7 +23,7 @@ function getOAuthClient() {
   return new google.auth.OAuth2(
     GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET,
-    `${BASE_URL}/oauth2callback`
+    BASE_URL + '/oauth2callback'
   );
 }
 
@@ -74,13 +74,13 @@ app.post('/webhook', async (req, res) => {
       });
 
       const welcomeMsg =
-        `👋 *Welcome to Smart Doc Vault!*\n\n` +
-        `Apne sabhi zaroori documents (Aadhaar, PAN, Marksheet, RC) ko surakshit rakhein aur kabhi bhi sirf ek message likh kar turant payein!\n\n` +
-        `🔒 *Your Privacy Comes First:*\n` +
-        `✅ *Zero Server Storage:* Aapke documents hamare server par save nahi hote.\n` +
-        `✅ *Direct to Your Google Drive:* Saari files seedha aapki apni Google Drive mein surakshit rehti hain.\n` +
-        `✅ *Full Control:* Aap jab chahein apni Google settings se access hata sakte hain.\n\n` +
-        `👇 *Shuru karne ke liye apni Google Drive connect karein:*\n${authUrl}`;
+        "👋 *Welcome to Smart Doc Vault!*\n\n" +
+        "Apne sabhi zaroori documents (Aadhaar, PAN, Marksheet, RC) ko surakshit rakhein aur kabhi bhi sirf ek message likh kar turant payein!\n\n" +
+        "🔒 *Your Privacy Comes First:*\n" +
+        "✅ *Zero Server Storage:* Aapke documents hamare server par save nahi hote.\n" +
+        "✅ *Direct to Your Google Drive:* Saari files seedha aapki apni Google Drive mein surakshit rehti hain.\n" +
+        "✅ *Full Control:* Aap jab chahein apni Google settings se access hata sakte hain.\n\n" +
+        "👇 *Shuru karne ke liye apni Google Drive connect karein:*\n" + authUrl;
 
       return await sendWhatsAppText(phone, welcomeMsg);
     }
@@ -103,20 +103,20 @@ app.post('/webhook', async (req, res) => {
 async function handleFileUpload(phone, mediaId, caption) {
   try {
     await sendWhatsAppText(phone, "⏳ Aapke document ko aapki Google Drive mein save kiya ja raha hai...");
-    const mediaInfo = await axios.get(`https://facebook.com{mediaId}`, {
-      headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}` }
+    const mediaInfo = await axios.get("https://facebook.com" + mediaId, {
+      headers: { Authorization: "Bearer " + WHATSAPP_TOKEN }
     });
 
     const fileStream = await axios.get(mediaInfo.data.url, {
       responseType: 'stream',
-      headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}` }
+      headers: { Authorization: "Bearer " + WHATSAPP_TOKEN }
     });
 
     const oauth2Client = getOAuthClient();
     oauth2Client.setCredentials(users[phone].tokens);
     const drive = google.drive({ version: 'v3', auth: oauth2Client });
 
-    const fileName = caption ? `${caption}_${Date.now()}` : `SmartDoc_${Date.now()}`;
+    const fileName = caption ? caption + "_" + Date.now() : "SmartDoc_" + Date.now();
     await drive.files.create({
       requestBody: { name: fileName, description: caption },
       media: { mimeType: mediaInfo.data.mime_type, body: fileStream.data }
@@ -124,7 +124,7 @@ async function handleFileUpload(phone, mediaId, caption) {
 
     await sendWhatsAppText(
       phone,
-      `✅ *Saved to your Google Drive!*\n\n🔒 Security ke liye aap is chat se ye file 'Delete for Everyone' kar sakte hain—aapki Google Drive mein ye hamesha surakshit rahegi.`
+      "✅ *Saved to your Google Drive!*\n\n🔒 Security ke liye aap is chat se ye file 'Delete for Everyone' kar sakte hain—aapki Google Drive mein ye hamesha surakshit rahegi."
     );
   } catch (e) {
     await sendWhatsAppText(phone, "❌ File save karne mein dikkat aayi. Kripya dobara koshish karein.");
@@ -144,9 +144,8 @@ async function handleUserQuery(phone, query) {
     const files = listRes.data.files || [];
 
     const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-    const prompt = `You are 'Smart Doc Vault' AI assistant. User's saved files in Google Drive: ${JSON.stringify(files)}.
-User message: "${query}".
-Reply politely in Hinglish. If user asks for a document, give its name and Google Drive link from the list. If user asks how many documents are saved, list them cleanly.`;
+    const prompt = "You are 'Smart Doc Vault' AI assistant. User's saved files in Google Drive: " + JSON.stringify(files) +
+      ". User message: '" + query + "'. Reply politely in Hinglish. If user asks for a document, give its name and Google Drive link from the list. If user asks how many documents are saved, list them cleanly.";
 
     const result = await model.generateContent(prompt);
     await sendWhatsAppText(phone, result.response.text());
@@ -156,10 +155,11 @@ Reply politely in Hinglish. If user asks for a document, give its name and Googl
 }
 
 async function sendWhatsAppText(to, text) {
+  const url = "https://facebook.com" + PHONE_NUMBER_ID + "/messages";
   await axios.post(
-    `https://facebook.com{PHONE_NUMBER_ID}/messages`,
+    url,
     { messaging_product: 'whatsapp', to, text: { body: text } },
-    { headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}` } }
+    { headers: { Authorization: "Bearer " + WHATSAPP_TOKEN } }
   );
 }
 
