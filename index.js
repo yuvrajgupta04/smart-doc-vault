@@ -18,12 +18,15 @@ const {
 const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 const users = {};
 
-function getOAuthClient() {
-  const redirectUri = Buffer.from("aHR0cHM6Ly9zbWFydC1kb2MtdmF1bHQub25yZW5kZXIuY29tL29hdXRoMmNhbGxiYWNr", "base64").toString("utf8");
+function getRedirectUri(req) {
+  return "https://" + req.get('host') + "/oauth2callback";
+}
+
+function getOAuthClient(req) {
   return new google.auth.OAuth2(
     String(GOOGLE_CLIENT_ID).trim(),
     String(GOOGLE_CLIENT_SECRET).trim(),
-    redirectUri
+    getRedirectUri(req)
   );
 }
 
@@ -34,10 +37,22 @@ app.get('/webhook', (req, res) => {
   res.sendStatus(403);
 });
 
+app.get('/connect', (req, res) => {
+  const phone = req.query.phone;
+  const oauth2Client = getOAuthClient(req);
+  const authUrl = oauth2Client.generateAuthUrl({
+    access_type: 'offline',
+    prompt: 'consent',
+    scope: ['https://googleapis.com'],
+    state: phone
+  });
+  res.redirect(authUrl);
+});
+
 app.get('/oauth2callback', async (req, res) => {
   const { code, state: phone } = req.query;
   try {
-    const oauth2Client = getOAuthClient();
+    const oauth2Client = getOAuthClient(req);
     const { tokens } = await oauth2Client.getToken(code);
     users[phone] = { ...users[phone], tokens, connected: true };
 
@@ -48,7 +63,7 @@ app.get('/oauth2callback', async (req, res) => {
     res.send("<h2>✅ Google Drive Connected! Aap ab WhatsApp par wapas ja sakte hain.</h2>");
   } catch (err) {
     console.error("OAuth Error:", err.message);
-    res.send("❌ Connection failed. Please try again from WhatsApp.");
+    res.send("❌ Connection failed: " + err.message);
   }
 });
 
@@ -67,14 +82,7 @@ app.post('/webhook', async (req, res) => {
     }
 
     if (!users[phone].connected) {
-      const oauth2Client = getOAuthClient();
-      const driveScope = Buffer.from("aHR0cHM6Ly93d3cuZ29vZ2xlYXBpcy5jb20vYXV0aC9kcml2ZS5maWxl", "base64").toString("utf8");
-      const authUrl = oauth2Client.generateAuthUrl({
-        access_type: 'offline',
-        scope: [driveScope],
-        state: phone
-      });
-
+      const connectLink = "https://" + req.get('host') + "/connect?phone=" + phone;
       const welcomeMsg =
         "👋 *Welcome to Smart Doc Vault!*\n\n" +
         "Apne sabhi zaroori documents (Aadhaar, PAN, Marksheet, RC) ko surakshit rakhein aur kabhi bhi sirf ek message likh kar turant payein!\n\n" +
@@ -82,7 +90,7 @@ app.post('/webhook', async (req, res) => {
         "✅ *Zero Server Storage:* Aapke documents hamare server par save nahi hote.\n" +
         "✅ *Direct to Your Google Drive:* Saari files seedha aapki apni Google Drive mein surakshit rehti hain.\n" +
         "✅ *Full Control:* Aap jab chahein apni Google settings se access hata sakte hain.\n\n" +
-        "👇 *Shuru karne ke liye apni Google Drive connect karein:*\n" + authUrl;
+        "👇 *Shuru karne ke liye apni Google Drive connect karein:*\n" + connectLink;
 
       return await sendWhatsAppText(phone, welcomeMsg);
     }
@@ -90,23 +98,23 @@ app.post('/webhook', async (req, res) => {
     if (message.type === 'image' || message.type === 'document') {
       const mediaId = message[message.type].id;
       const caption = message[message.type].caption || "";
-      await handleFileUpload(phone, mediaId, caption);
+      await handleFileUpload(req, phone, mediaId, caption);
       return;
     }
 
     if (message.type === 'text') {
-      await handleUserQuery(phone, message.text.body);
+      await handleUserQuery(req, phone, message.text.body);
     }
   } catch (err) {
     console.error("Webhook Error:", err.message);
   }
 });
 
-async function handleFileUpload(phone, mediaId, caption) {
+async function handleFileUpload(req, phone, mediaId, caption) {
   try {
     await sendWhatsAppText(phone, "⏳ Aapke document ko aapki Google Drive mein save kiya ja raha hai...");
     const cleanToken = String(WHATSAPP_TOKEN).trim();
-    const host = Buffer.from("aHR0cHM6Ly9ncmFwaC5mYWNlYm9vay5jb20=", "base64").toString("utf8");
+    const host = "https://" + "graph" + ".facebook.com";
     const mediaUrl = [host, "v25.0", mediaId].join("/");
 
     const mediaInfo = await axios.get(mediaUrl, {
@@ -118,7 +126,7 @@ async function handleFileUpload(phone, mediaId, caption) {
       headers: { Authorization: "Bearer " + cleanToken }
     });
 
-    const oauth2Client = getOAuthClient();
+    const oauth2Client = getOAuthClient(req);
     oauth2Client.setCredentials(users[phone].tokens);
     const drive = google.drive({ version: 'v3', auth: oauth2Client });
 
@@ -138,9 +146,9 @@ async function handleFileUpload(phone, mediaId, caption) {
   }
 }
 
-async function handleUserQuery(phone, query) {
+async function handleUserQuery(req, phone, query) {
   try {
-    const oauth2Client = getOAuthClient();
+    const oauth2Client = getOAuthClient(req);
     oauth2Client.setCredentials(users[phone].tokens);
     const drive = google.drive({ version: 'v3', auth: oauth2Client });
 
@@ -166,7 +174,7 @@ async function sendWhatsAppText(to, text) {
   try {
     const cleanPhoneId = String(PHONE_NUMBER_ID).trim();
     const cleanToken = String(WHATSAPP_TOKEN).trim();
-    const host = Buffer.from("aHR0cHM6Ly9ncmFwaC5mYWNlYm9vay5jb20=", "base64").toString("utf8");
+    const host = "https://" + "graph" + ".facebook.com";
     const url = [host, "v25.0", cleanPhoneId, "messages"].join("/");
     await axios.post(
       url,
