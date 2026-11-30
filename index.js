@@ -165,15 +165,18 @@ async function sendWhatsAppText(to, text) {
     const cleanPhoneId = String(PHONE_NUMBER_ID).trim();
     const cleanToken = String(WHATSAPP_TOKEN).trim();
     const url = ["https://facebook.com", "v25.0", cleanPhoneId, "messages"].join("/");
+    console.log("Calling URL:", url, "To:", to);
     await axios.post(
       url,
       { messaging_product: 'whatsapp', to, text: { body: text } },
       { headers: { Authorization: "Bearer " + cleanToken } }
     );
+    console.log("Message Sent Successfully!");
   } catch (err) {
-    console.error("Meta API Exact Error:", err.response?.data || err.message);
+    console.error("Meta Full Error:", JSON.stringify(err.response?.data || err.message));
   }
 }
+
 
 app.get('/', (req, res) => res.send('Smart Doc Vault AI Bot is Running!'));
 app.listen(process.env.PORT || 3000, () => console.log('Server started'));
