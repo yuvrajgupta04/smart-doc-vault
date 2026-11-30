@@ -105,7 +105,7 @@ async function handleFileUpload(phone, mediaId, caption) {
   try {
     await sendWhatsAppText(phone, "⏳ Aapke document ko aapki Google Drive mein save kiya ja raha hai...");
     const cleanToken = String(WHATSAPP_TOKEN).trim();
-    const mediaUrl = ["https://facebook.com", "v21.0", mediaId].join("/");
+    const mediaUrl = ["https://facebook.com", "v25.0", mediaId].join("/");
 
     const mediaInfo = await axios.get(mediaUrl, {
       headers: { Authorization: "Bearer " + cleanToken }
@@ -164,7 +164,7 @@ async function sendWhatsAppText(to, text) {
   try {
     const cleanPhoneId = String(PHONE_NUMBER_ID).trim();
     const cleanToken = String(WHATSAPP_TOKEN).trim();
-    const url = ["https://facebook.com", "v21.0", cleanPhoneId, "messages"].join("/");
+    const url = ["https://facebook.com", "v25.0", cleanPhoneId, "messages"].join("/");
     await axios.post(
       url,
       { messaging_product: 'whatsapp', to, text: { body: text } },
