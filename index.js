@@ -40,10 +40,11 @@ app.get('/webhook', (req, res) => {
 app.get('/connect', (req, res) => {
   const phone = req.query.phone;
   const oauth2Client = getOAuthClient(req);
+  const driveScope = "https://" + "www.googleapis" + ".com/auth/drive.file";
   const authUrl = oauth2Client.generateAuthUrl({
     access_type: 'offline',
     prompt: 'consent',
-    scope: ['https://googleapis.com'],
+    scope: [driveScope],
     state: phone
   });
   res.redirect(authUrl);
