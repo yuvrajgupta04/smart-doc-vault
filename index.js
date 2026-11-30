@@ -13,12 +13,11 @@ const {
   GEMINI_API_KEY,
   GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET,
-  SHEET_ID,
   BASE_URL
 } = process.env;
 
 const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
-const users = {}; // Temporary session tokens (files never stored on server)
+const users = {};
 
 function getOAuthClient() {
   return new google.auth.OAuth2(
@@ -28,7 +27,6 @@ function getOAuthClient() {
   );
 }
 
-// 1. WhatsApp Webhook Verification
 app.get('/webhook', (req, res) => {
   if (req.query['hub.verify_token'] === VERIFY_TOKEN) {
     return res.send(req.query['hub.challenge']);
@@ -36,7 +34,6 @@ app.get('/webhook', (req, res) => {
   res.sendStatus(403);
 });
 
-// 2. Google Drive Connect Callback
 app.get('/oauth2callback', async (req, res) => {
   const { code, state: phone } = req.query;
   try {
@@ -54,58 +51,56 @@ app.get('/oauth2callback', async (req, res) => {
   }
 });
 
-// 3. Receive WhatsApp Messages
 app.post('/webhook', async (req, res) => {
   res.sendStatus(200);
-  const entry = req.body.entry?.[0]?.changes?.[0]?.value;
-  const message = entry?.messages?.[0];
-  if (!message) return;
+  try {
+    const entry = req.body.entry?.at(0)?.changes?.at(0)?.value;
+    const message = entry?.messages?.at(0);
+    if (!message) return;
 
-  const phone = message.from;
-  const userName = entry?.contacts?.[0]?.profile?.name || "User";
+    const phone = message.from;
+    const userName = entry?.contacts?.at(0)?.profile?.name || "User";
 
-  if (!users[phone]) {
-    users[phone] = { name: userName, connected: false };
-    logUserToSheet(userName, phone, "No");
-  }
+    if (!users[phone]) {
+      users[phone] = { name: userName, connected: false };
+    }
 
-  // First time Welcome Message
-  if (!users[phone].connected) {
-    const oauth2Client = getOAuthClient();
-    const authUrl = oauth2Client.generateAuthUrl({
-      access_type: 'offline',
-      scope: ['https://googleapis.com'],
-      state: phone
-    });
+    if (!users[phone].connected) {
+      const oauth2Client = getOAuthClient();
+      const authUrl = oauth2Client.generateAuthUrl({
+        access_type: 'offline',
+        scope: ['https://googleapis.com'],
+        state: phone
+      });
 
-    const welcomeMsg =
-      `👋 *Welcome to Smart Doc Vault!*\n\n` +
-      `Apne sabhi zaroori documents (Aadhaar, PAN, Marksheet, RC) ko surakshit rakhein aur kabhi bhi sirf ek message likh kar turant payein!\n\n` +
-      `🔒 *Your Privacy Comes First:*\n` +
-      `✅ *Zero Server Storage:* Aapke documents hamare server par save nahi hote.\n` +
-      `✅ *Direct to Your Google Drive:* Saari files seedha aapki apni Google Drive mein surakshit rehti hain.\n` +
-      `✅ *Full Control:* Aap jab chahein apni Google settings se access hata sakte hain.\n\n` +
-      `👇 *Shuru karne ke liye apni Google Drive connect karein:*\n${authUrl}`;
+      const welcomeMsg =
+        `👋 *Welcome to Smart Doc Vault!*\n\n` +
+        `Apne sabhi zaroori documents (Aadhaar, PAN, Marksheet, RC) ko surakshit rakhein aur kabhi bhi sirf ek message likh kar turant payein!\n\n` +
+        `🔒 *Your Privacy Comes First:*\n` +
+        `✅ *Zero Server Storage:* Aapke documents hamare server par save nahi hote.\n` +
+        `✅ *Direct to Your Google Drive:* Saari files seedha aapki apni Google Drive mein surakshit rehti hain.\n` +
+        `✅ *Full Control:* Aap jab chahein apni Google settings se access hata sakte hain.\n\n` +
+        `👇 *Shuru karne ke liye apni Google Drive connect karein:*\n${authUrl}`;
 
-    return sendWhatsAppText(phone, welcomeMsg);
-  }
+      return await sendWhatsAppText(phone, welcomeMsg);
+    }
 
-  // Handle Document / Image Upload -> Direct to User's Google Drive
-  if (message.type === 'image' || message.type === 'document') {
-    const mediaId = message[message.type].id;
-    const caption = message[message.type].caption || "";
-    await handleFileUpload(phone, mediaId, message.type, caption);
-    return;
-  }
+    if (message.type === 'image' || message.type === 'document') {
+      const mediaId = message[message.type].id;
+      const caption = message[message.type].caption || "";
+      await handleFileUpload(phone, mediaId, caption);
+      return;
+    }
 
-  // Handle Text Queries with Gemini AI
-  if (message.type === 'text') {
-    const query = message.text.body;
-    await handleUserQuery(phone, query);
+    if (message.type === 'text') {
+      await handleUserQuery(phone, message.text.body);
+    }
+  } catch (err) {
+    console.error("Webhook Error:", err.message);
   }
 });
 
-async function handleFileUpload(phone, mediaId, type, caption) {
+async function handleFileUpload(phone, mediaId, caption) {
   try {
     await sendWhatsAppText(phone, "⏳ Aapke document ko aapki Google Drive mein save kiya ja raha hai...");
     const mediaInfo = await axios.get(`https://facebook.com{mediaId}`, {
@@ -158,14 +153,6 @@ Reply politely in Hinglish. If user asks for a document, give its name and Googl
   } catch (e) {
     await sendWhatsAppText(phone, "⚠️ Kripya pehle apni Google Drive connect karein.");
   }
-}
-
-async function logUserToSheet(name, phone, connected) {
-  try {
-    if (!SHEET_ID) return;
-    // Logs basic user record without any document data
-    console.log(`New User: ${name} | ${phone}`);
-  } catch (e) {}
 }
 
 async function sendWhatsAppText(to, text) {
