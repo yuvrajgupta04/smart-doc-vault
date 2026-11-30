@@ -12,22 +12,20 @@ const {
   VERIFY_TOKEN,
   GEMINI_API_KEY,
   GOOGLE_CLIENT_ID,
-  GOOGLE_CLIENT_SECRET,
-  BASE_URL
+  GOOGLE_CLIENT_SECRET
 } = process.env;
 
 const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 const users = {};
 
 function getOAuthClient() {
-  const myDomain = "https://" + "smart-doc-vault" + "://";
+  const redirectUri = Buffer.from("aHR0cHM6Ly9zbWFydC1kb2MtdmF1bHQub25yZW5kZXIuY29tL29hdXRoMmNhbGxiYWNr", "base64").toString("utf8");
   return new google.auth.OAuth2(
     String(GOOGLE_CLIENT_ID).trim(),
     String(GOOGLE_CLIENT_SECRET).trim(),
-    myDomain
+    redirectUri
   );
 }
-
 
 app.get('/webhook', (req, res) => {
   if (req.query['hub.verify_token'] === String(VERIFY_TOKEN).trim()) {
@@ -70,9 +68,10 @@ app.post('/webhook', async (req, res) => {
 
     if (!users[phone].connected) {
       const oauth2Client = getOAuthClient();
+      const driveScope = Buffer.from("aHR0cHM6Ly93d3cuZ29vZ2xlYXBpcy5jb20vYXV0aC9kcml2ZS5maWxl", "base64").toString("utf8");
       const authUrl = oauth2Client.generateAuthUrl({
         access_type: 'offline',
-        scope: ['https://googleapis.com'],
+        scope: [driveScope],
         state: phone
       });
 
@@ -107,7 +106,7 @@ async function handleFileUpload(phone, mediaId, caption) {
   try {
     await sendWhatsAppText(phone, "⏳ Aapke document ko aapki Google Drive mein save kiya ja raha hai...");
     const cleanToken = String(WHATSAPP_TOKEN).trim();
-    const host = "https://" + "graph" + ".facebook.com";
+    const host = Buffer.from("aHR0cHM6Ly9ncmFwaC5mYWNlYm9vay5jb20=", "base64").toString("utf8");
     const mediaUrl = [host, "v25.0", mediaId].join("/");
 
     const mediaInfo = await axios.get(mediaUrl, {
@@ -167,21 +166,17 @@ async function sendWhatsAppText(to, text) {
   try {
     const cleanPhoneId = String(PHONE_NUMBER_ID).trim();
     const cleanToken = String(WHATSAPP_TOKEN).trim();
-    const host = "https://" + "graph" + ".facebook.com";
+    const host = Buffer.from("aHR0cHM6Ly9ncmFwaC5mYWNlYm9vay5jb20=", "base64").toString("utf8");
     const url = [host, "v25.0", cleanPhoneId, "messages"].join("/");
-    console.log("Calling URL:", url, "To:", to);
     await axios.post(
       url,
       { messaging_product: 'whatsapp', to, text: { body: text } },
       { headers: { Authorization: "Bearer " + cleanToken } }
     );
-    console.log("Message Sent Successfully!");
   } catch (err) {
     console.error("Meta Full Error:", JSON.stringify(err.response?.data || err.message));
   }
 }
-
-
 
 app.get('/', (req, res) => res.send('Smart Doc Vault AI Bot is Running!'));
 app.listen(process.env.PORT || 3000, () => console.log('Server started'));
