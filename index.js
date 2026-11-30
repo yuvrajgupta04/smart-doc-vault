@@ -155,13 +155,20 @@ async function handleUserQuery(phone, query) {
 }
 
 async function sendWhatsAppText(to, text) {
-  const url = ["https://facebook.com", "v20.0", PHONE_NUMBER_ID, "messages"].join("/");
-  await axios.post(
-    url,
-    { messaging_product: 'whatsapp', to, text: { body: text } },
-    { headers: { Authorization: "Bearer " + WHATSAPP_TOKEN } }
-  );
+  try {
+    const cleanPhoneId = String(PHONE_NUMBER_ID).trim();
+    const cleanToken = String(WHATSAPP_TOKEN).trim();
+    const url = ["https://facebook.com", "v21.0", cleanPhoneId, "messages"].join("/");
+    await axios.post(
+      url,
+      { messaging_product: 'whatsapp', to, text: { body: text } },
+      { headers: { Authorization: "Bearer " + cleanToken } }
+    );
+  } catch (err) {
+    console.error("Meta API Exact Error:", err.response?.data || err.message);
+  }
 }
+
 
 app.get('/', (req, res) => res.send('Smart Doc Vault AI Bot is Running!'));
 app.listen(process.env.PORT || 3000, () => console.log('Server started'));
