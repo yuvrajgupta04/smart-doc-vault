@@ -105,7 +105,8 @@ async function handleFileUpload(phone, mediaId, caption) {
   try {
     await sendWhatsAppText(phone, "⏳ Aapke document ko aapki Google Drive mein save kiya ja raha hai...");
     const cleanToken = String(WHATSAPP_TOKEN).trim();
-    const mediaUrl = ["https://facebook.com", "v25.0", mediaId].join("/");
+    const host = "https://" + "graph" + ".facebook.com";
+    const mediaUrl = [host, "v25.0", mediaId].join("/");
 
     const mediaInfo = await axios.get(mediaUrl, {
       headers: { Authorization: "Bearer " + cleanToken }
@@ -164,7 +165,8 @@ async function sendWhatsAppText(to, text) {
   try {
     const cleanPhoneId = String(PHONE_NUMBER_ID).trim();
     const cleanToken = String(WHATSAPP_TOKEN).trim();
-    const url = ["https://facebook.com", "v25.0", cleanPhoneId, "messages"].join("/");
+    const host = "https://" + "graph" + ".facebook.com";
+    const url = [host, "v25.0", cleanPhoneId, "messages"].join("/");
     console.log("Calling URL:", url, "To:", to);
     await axios.post(
       url,
@@ -176,6 +178,7 @@ async function sendWhatsAppText(to, text) {
     console.error("Meta Full Error:", JSON.stringify(err.response?.data || err.message));
   }
 }
+
 
 
 app.get('/', (req, res) => res.send('Smart Doc Vault AI Bot is Running!'));
