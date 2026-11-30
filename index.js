@@ -155,7 +155,7 @@ async function handleUserQuery(phone, query) {
 }
 
 async function sendWhatsAppText(to, text) {
-  const url = "https://facebook.com" + PHONE_NUMBER_ID + "/messages";
+  const url = ["https://facebook.com", "v20.0", PHONE_NUMBER_ID, "messages"].join("/");
   await axios.post(
     url,
     { messaging_product: 'whatsapp', to, text: { body: text } },
